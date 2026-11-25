@@ -35,7 +35,7 @@ var (
 		Path:   "",
 	}
 
-// /BusinessPartners
+	// /BusinessPartners
 )
 
 // NewClient returns a new sap b1 Client client
@@ -396,7 +396,8 @@ func (c *Client) Do(req *http.Request, body interface{}) (*http.Response, error)
 	}
 
 	errResp := &ErrorResponse{Response: httpResp}
-	err = c.Unmarshal(httpResp.Body, body, errResp)
+	simpleErrResp := &SimpleErrorResponse{Response: httpResp}
+	err = c.Unmarshal(httpResp.Body, body, errResp, simpleErrResp)
 	if err != nil {
 		return httpResp, err
 	}
@@ -451,7 +452,7 @@ func (c *Client) Unmarshal(r io.Reader, vv ...interface{}) error {
 // body, or a json response body that maps to ErrorResponse. Any other response
 // body will be silently ignored.
 func CheckResponse(r *http.Response) error {
-	errorResponse := &ErrorResponse{Response: r}
+	var errorResponse error = &ErrorResponse{Response: r}
 
 	// Don't check content-lenght: a created response, for example, has no body
 	// if r.Header.Get("Content-Length") == "0" {
@@ -483,7 +484,11 @@ func CheckResponse(r *http.Response) error {
 	if len(data) != 0 {
 		err = json.Unmarshal(data, &errorResponse)
 		if err != nil {
-			return errors.WithStack(err)
+			errorResponse = &SimpleErrorResponse{Response: r}
+			err = json.Unmarshal(data, &errorResponse)
+			if err != nil {
+				return errors.WithStack(err)
+			}
 		}
 	}
 
@@ -519,6 +524,18 @@ func (r ErrorResponse) Error() string {
 	}
 
 	return fmt.Sprintf("%v: %s", r.Err.Code, r.Err.Message.Value)
+}
+
+type SimpleErrorResponse struct {
+	// HTTP response that caused this error
+	Response *http.Response
+
+	Err     string `json:"Error"`
+	Message string `json:"Message"`
+}
+
+func (r SimpleErrorResponse) Error() string {
+	return fmt.Sprintf("%s: %s", r.Err, r.Message)
 }
 
 func checkContentType(response *http.Response) error {
