@@ -1437,3 +1437,7 @@ type Account struct {
 	URINGRRRichIns                interface{} `json:"U_RING_RR_RichIns"`
 	UExpToDcf                     interface{} `json:"U_expToDcf"`
 }
+
+type JournalVoucher struct {
+	JournalEntry JournalEntry `json:"JournalEntry"`
+}
